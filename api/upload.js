@@ -1,4 +1,5 @@
-import { put } from '@vercel/blob';
+import { randomBytes } from 'node:crypto';
+import { save } from '../lib/store.js';
 import { checkPassword } from '../lib/auth.js';
 
 export const config = { api: { bodyParser: { sizeLimit: '4mb' } } };
@@ -12,11 +13,11 @@ export default async function handler(req, res) {
     const isJpeg = buf[0] === 0xff && buf[1] === 0xd8;
     const isPng = buf[0] === 0x89 && buf[1] === 0x50;
     if (!isJpeg && !isPng) return res.status(400).json({ error: 'Hanya JPG/PNG' });
-    const blob = await put(`foto/buah.${isPng ? 'png' : 'jpg'}`, buf, {
-      access: 'public', contentType: isPng ? 'image/png' : 'image/jpeg', addRandomSuffix: true,
-    });
-    res.status(200).json({ url: blob.url });
+    const name = `foto/${Date.now()}-${randomBytes(4).toString('hex')}.${isPng ? 'png' : 'jpg'}`;
+    await save(name, buf, isPng ? 'image/png' : 'image/jpeg');
+    res.status(200).json({ url: '/api/img?p=' + encodeURIComponent(name) });
   } catch (e) {
-    res.status(500).json({ error: 'Upload gagal' });
+    console.error('upload error', e);
+    res.status(500).json({ error: 'Upload gagal: ' + (e && e.message ? e.message : 'unknown') });
   }
 }

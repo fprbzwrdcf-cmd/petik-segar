@@ -232,7 +232,7 @@ const waLink=msg=>{const d=waNum();if(d)return 'https://wa.me/'+d+'?text='+encod
 const hasWa=()=>waNum()||/^https:\/\/wa\.me\//.test(S.shop.walink||'');
 const el=(t,a={},...kids)=>{const e=document.createElement(t);for(const k in a){if(k==='text')e.textContent=a[k];else if(k.startsWith('on'))e.addEventListener(k.slice(2),a[k]);else e.setAttribute(k,a[k])}kids.forEach(c=>c&&e.append(c));return e};
 const fruitSvg=c=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 100 100');s.setAttribute('aria-hidden','true');s.innerHTML='<circle cx="50" cy="56" r="36" fill="'+(/^#[0-9a-fA-F]{6}$/.test(c)?c:'#FF9F1C')+'"/><circle cx="38" cy="44" r="8" fill="#fff" opacity=".35"/><path d="M50 20C52 10 62 6 72 8C70 18 60 22 50 20Z" fill="#7BD389"/>';return s};
-const okImg=u=>typeof u==='string'&&(/^img\/[\w.-]+$/.test(u)||/^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/[\w./%-]+$/i.test(u));
+const okImg=u=>typeof u==='string'&&(/^img\/[\w.-]+$/.test(u)||/^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/[\w./%-]+$/i.test(u)||/^\/api\/img\?p=foto%2F[\w.-]+$/.test(u));
 let PW='';
 function setStatus(t){$('#status').textContent=t}
 function touch(){dirty=true;setStatus('Ada perubahan yang belum disimpan.')}
@@ -346,8 +346,8 @@ async function save(){
   const b=$('#save');b.disabled=true;setStatus('Menyimpan…');
   S.updated=new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
   try{const r=await fetch('/api/data',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:PW,state:S})});
-    if(r.status===401)setStatus('Kata sandi salah, masuk ulang.');else if(!r.ok)throw 0;else{dirty=false;setStatus('Tersimpan! Pengunjung sekarang melihat harga terbaru.');renderShop()}}
-  catch(e){setStatus('Gagal menyimpan. Coba lagi.')}
+    if(r.status===401)setStatus('Kata sandi salah, masuk ulang.');else if(!r.ok){let m='';try{m=(await r.json()).error||''}catch(_){}throw new Error(m)}else{dirty=false;setStatus('Tersimpan! Pengunjung sekarang melihat harga terbaru.');renderShop()}}
+  catch(e){setStatus('Gagal menyimpan. '+(e&&e.message?e.message:'Coba lagi.'))}
   b.disabled=false;
 }
 $('#save').addEventListener('click',save);

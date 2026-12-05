@@ -1,22 +1,16 @@
-import { put, list, del } from '@vercel/blob';
+import { save, load } from '../lib/store.js';
 import { checkPassword } from '../lib/auth.js';
 
-const PREFIX = 'data/state-';
-
-async function latest() {
-  const { blobs } = await list({ prefix: PREFIX });
-  blobs.sort((a, b) => new Date(b.uploadedAt) - new Date(a.uploadedAt));
-  return blobs;
-}
+const PATH = 'data/state.json';
 
 export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       res.setHeader('Cache-Control', 'no-store');
-      const blobs = await latest();
-      if (!blobs.length) return res.status(404).json({ error: 'Belum ada data tersimpan' });
-      const r = await fetch(blobs[0].url, { cache: 'no-store' });
-      return res.status(200).json(await r.json());
+      const r = await load(PATH);
+      if (!r || !r.stream) return res.status(404).json({ error: 'Belum ada data tersimpan' });
+      const text = await new Response(r.stream).text();
+      return res.status(200).json(JSON.parse(text));
     }
     if (req.method === 'POST') {
       const { password, state } = req.body || {};
@@ -25,17 +19,12 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'Data tidak valid' });
       const body = JSON.stringify(state);
       if (body.length > 2_000_000) return res.status(413).json({ error: 'Data terlalu besar' });
-      await put(`${PREFIX}${Date.now()}.json`, body, {
-        access: 'public', contentType: 'application/json', addRandomSuffix: true,
-      });
-      // simpan 10 versi terakhir, hapus sisanya
-      const blobs = await latest();
-      const old = blobs.slice(10).map((b) => b.url);
-      if (old.length) await del(old);
+      await save(PATH, body, 'application/json');
       return res.status(200).json({ ok: true });
     }
     res.status(405).end();
   } catch (e) {
-    res.status(500).json({ error: 'Server error' });
+    console.error('data error', e);
+    res.status(500).json({ error: 'Server error: ' + (e && e.message ? e.message : 'unknown') });
   }
 }
